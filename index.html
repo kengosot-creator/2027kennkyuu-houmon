@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>姿勢研究アプリ（学会版）</title>
+<style>
+:root{--ok:#5fd38d;--ng:#ff7a66;--warn:#ffd24a;--ink:#222;--sub:#666;--bg:#f6f5f1;--line:#ddd;--acc:#2f6b4a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid #bbb;background:#fff;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-decoration:none}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button.danger{color:#b3261e;border-color:#e0b4b0}
+button:disabled{opacity:.45}
+.page{display:none;min-height:100%;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 28px);max-width:640px;margin:0 auto}
+.page.on{display:block}
+h1{font-size:20px;margin:4px 0 2px}
+h2{font-size:17px;margin:20px 0 8px}
+h3{font-size:15px;margin:16px 0 6px}
+p{margin:6px 0}
+.sub{color:var(--sub);font-size:13px}
+textarea,input[type=number]{font:inherit;border-radius:10px;border:1px solid #bbb;padding:8px;background:#fff;width:100%;box-sizing:border-box}
+.seg.n11{grid-template-columns:repeat(6,1fr)}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.list button{width:100%;justify-content:space-between;margin:6px 0;text-align:left}
+.pill{font-size:12px;border-radius:999px;padding:1px 8px;background:#eee;color:#555}
+.pill.done{background:#dff3e6;color:#1e6b3b}
+.big{font-size:34px;font-weight:800;letter-spacing:.05em}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px;margin:6px 0}
+.seg button{padding:0;min-height:48px;font-size:18px;font-weight:700;flex-direction:column;gap:0;line-height:1.2}
+.seg button small{font-size:11px;font-weight:400}
+.seg button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.weeks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.weeks button{flex-direction:column;min-height:58px;line-height:1.25;font-size:14px}
+.weeks button.on{border:2px solid var(--acc);font-weight:700}
+.task{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee}
+.task:last-child{border-bottom:0}
+.note{font-size:12px;color:var(--sub);margin-top:14px}
+.warnbox{background:#fff7dc;border:1px solid #f0dc9a;border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+th,td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pair figure{margin:0}.pair img{width:100%;border-radius:8px;display:block;background:#ddd}
+.pair figcaption{font-weight:700;font-size:13px;margin-bottom:2px}
+.explain dt{font-weight:700;margin-top:8px}.explain dd{margin:0;color:#444;font-size:14px}
+select{font:inherit;min-height:44px;border-radius:10px;border:1px solid #bbb;padding:0 8px;background:#fff}
+
+/* 本人入力のアンケート */
+#pQ{font-size:20px}
+.qtext{font-size:23px;font-weight:700;line-height:1.5;margin:18px 0 6px}
+.qnote{font-size:17px;color:#333;margin:0 0 10px}
+.qfigs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+.qfigs button{flex-direction:column;padding:6px 2px;min-height:200px;border:2px solid #bbb;border-radius:14px;font-size:22px;font-weight:800;gap:2px}
+.qfigs button small{font-size:13px;font-weight:400;line-height:1.2}
+.qfigs button svg{width:100%;height:auto}
+.qfigs.c4{grid-template-columns:repeat(4,1fr)}.qfigs.c3{grid-template-columns:repeat(3,1fr)}
+.flip svg{transform:scaleX(-1)}
+.qfigs button.on,.qopts button.on{border-color:var(--acc);background:#e6f2ea}
+.qopts.two{grid-template-columns:1fr 1fr}.qopts.two button{justify-content:center}
+.qopts{display:grid;gap:10px;margin-top:12px}
+.qopts button{justify-content:flex-start;min-height:64px;font-size:21px;border:2px solid #bbb;border-radius:14px;padding:0 16px;gap:14px}
+.qopts b{font-size:24px;width:1.2em}
+.qdone{text-align:center;margin-top:40px}
+.qdone p{font-size:24px;font-weight:700}
+
+/* カメラ */
+#cam{position:fixed;inset:0;background:#000;color:#fff;display:none;z-index:10}
+#cam.on{display:block}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#hud{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 10px 6px;pointer-events:none}
+#chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:rgba(0,0,0,.6);border-radius:999px;padding:3px 10px;font-size:13px;color:#bbb}
+.chip.ok{color:var(--ok)}.chip.ng{color:var(--ng)}.chip.t{color:#fff;font-weight:700}
+#hint{margin-top:6px;font-size:16px;font-weight:700;text-shadow:0 1px 3px #000;min-height:1.5em}
+#bar{position:absolute;left:0;right:0;bottom:0;padding:16px 10px calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:8px;justify-content:center;align-items:center;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+#bar button{background:rgba(0,0,0,.5);color:#fff;border-color:rgba(255,255,255,.35)}
+#bar button.on{background:#fff;color:#111}
+#shot{width:66px;height:66px;border-radius:50%;background:#fff!important;border:5px solid rgba(255,255,255,.35)!important;padding:0}
+#msg{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:rgba(0,0,0,.8);color:#fff;padding:10px 16px;border-radius:12px;display:none;z-index:30;text-align:center;max-width:86vw}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
+
+/* 自己評価シート */
+.figs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center}
+.figs svg{width:100%;height:auto}
+.figs div{font-weight:700}
+.opts{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center;font-size:13px}
+.opts div{border:1px solid #999;border-radius:8px;padding:6px 2px}
+.fill{border-bottom:1px solid #333;display:inline-block;min-width:6em}
+
+@media print{
+  @page{size:A4;margin:14mm}
+  html,body{background:#fff}
+  .page{display:none!important;max-width:none;padding:0}
+  .page.print{display:block!important}
+  .noprint{display:none!important}
+  .card{border:0;padding:0}
+  body{font-size:13pt}
+}
+</style>
+</head>
+<body>
+<video id="video" playsinline muted></video>
+
+<!-- ホーム -->
+<section class="page on" id="pHome">
+  <h1>姿勢研究アプリ（学会版）</h1>
+  <p class="sub">訪問リハビリでの姿勢の可視化研究用。版 2026-11-30c</p>
+
+  <div class="card">
+    <h3 style="margin-top:0">対象者</h3>
+    <div class="list" id="people"></div>
+    <button class="main" id="newId" style="width:100%">新しい整理番号を発行する</button>
+    <p class="sub">名前は入力しません。発行した番号を、紙の対応表に名前と一緒に記入してください。</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">研究の設定</h3>
+    <label>側面の撮影でカメラに向ける側：
+      <select id="side"><option value="right">右側面</option><option value="left">左側面</option></select>
+    </label>
+    <p class="sub">全員同じ側で撮影します。研究の途中で変えないでください。</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">アンケートの送信先（匿名化したGAS）</h3>
+    <label>ウェブアプリのURL<input id="gasUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%"></label>
+    <label>合言葉<input id="gasKey" type="text" placeholder="スクリプトに設定した合言葉" style="width:100%"></label>
+    <div class="row"><button id="gasSave">保存して接続テスト</button><button id="gasFlush">未送信を送る</button></div>
+    <p class="sub" id="gasStat"></p>
+    <p class="sub">送るのは、整理番号・週・アンケートの回答・毎週の角度とずれの平均・痛みのNRS・本人の言葉・身体機能の測定値です。名前・写真・座標は送りません。</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">書類とデータ</h3>
+    <div class="row">
+      <button id="csvA">角度データを保存（CSV）</button>
+      <button id="csvL">座標データを保存（CSV）</button>
+    </div>
+    <p class="sub">データはこの端末のブラウザの中にだけ保存されます。定期的にCSVで保存し、院内のPCに移してください。</p>
+    <button class="danger" id="wipe">この端末のデータをすべて消す</button>
+  </div>
+
+  <p class="note">写真はこの端末の画面に一時的に表示するだけで、保存も送信もしません。保存するのは整理番号・角度・座標・撮影条件・自己評価の回答だけです。姿勢推定モデルはGoogleの公式配布元から読み込みますが、画像やデータを外部に送ることはありません。<br>
+  表示される数値は画像から推定した目安で、医療機器ではありません。<br>
+  このアプリは <a href="https://github.com/google-ai-edge/mediapipe" target="_blank" rel="noopener">Google MediaPipe</a>（Apache License 2.0）を使用しています。</p>
+</section>
+
+<!-- 対象者ごとの測定 -->
+<section class="page" id="pSess">
+  <div class="row" style="justify-content:space-between">
+    <button id="backHome">← 一覧へ</button>
+    <span class="sub">整理番号</span>
+  </div>
+  <div class="big" id="sId"></div>
+  <div class="weeks" id="weeks"></div>
+  <div id="weekBody"></div>
+</section>
+
+<!-- 本人入力のアンケート（1画面1問） -->
+<section class="page" id="pQ">
+  <div class="row" style="justify-content:space-between">
+    <button id="qBack">← 前の質問</button>
+    <span class="sub" id="qStep"></span>
+    <button id="qQuit" class="sub" style="min-height:36px">中止（担当者）</button>
+  </div>
+  <div id="qBody"></div>
+</section>
+
+<!-- 結果シート（毎週、撮影後に本人に見せる） -->
+<section class="page" id="pFb">
+  <div class="row noprint" style="justify-content:space-between">
+    <button id="fbBack">← 戻る</button>
+    <div class="row"><button id="fbShare">画像にして送る（プリンタ用）</button><button class="main" id="fbPrint">印刷する</button></div>
+  </div>
+  <h1 id="fbTitle">あなたの姿勢</h1>
+  <p class="sub" id="fbSub"></p>
+  <div class="pair" id="fbImgs"></div>
+  <h2>姿勢の数値</h2>
+  <table id="fbTable"></table>
+  <dl class="explain">
+    <dt>頭の前への出かた</dt><dd>横から見て、耳が肩よりどれだけ前にあるかを角度で表したものです。数値が大きいほど、頭が前に出ています。</dd>
+    <dt>上半身の前への傾き</dt><dd>横から見て、肩が腰よりどれだけ前にあるかを角度で表したものです。</dd>
+    <dt>上半身の左右の傾き</dt><dd>正面から見て、腰の真ん中から肩の真ん中への線が、まっすぐ上からどちらにどれだけ傾いているかを表したものです。左右は、ご本人から見た左右です。</dd>
+    <dt>肩の傾き・骨盤の傾き</dt><dd>正面から見て、左右の高さの差を角度で表したものです。0に近いほど左右がそろっています。</dd>
+    <dt>上半身・頭の左右のずれ</dt><dd>正面から見て、腰の真ん中に対して、肩の真ん中や頭が左右にどれだけずれているかを、身長に対する割合で表したものです。</dd>
+  </dl>
+  <p class="note">数値は写真から推定した目安です。撮影のたびに少しの誤差があります。医療機器ではなく、病気の診断を目的としたものではありません。</p>
+</section>
+
+<!-- カメラ -->
+<div id="cam">
+  <canvas id="cv"></canvas>
+  <div id="hud"><div id="chips"></div><div id="hint"></div></div>
+  <div id="bar">
+    <button id="camBack">中止</button>
+    <button id="shot" aria-label="撮影"></button>
+    <button id="bAuto" class="on">自動撮影</button>
+  </div>
+</div>
+<div id="msg"></div>
+<div id="flash"></div>
+
+<script>
+window.addEventListener("error", e => showMsg("エラー：" + e.message, 4000));
+const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const LIB = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const WASM = LIB + "/wasm";
+const VERSION = "2026-12-23e";
+// 目標位置（画像の高さに対する割合）と許容範囲
+const TOP = 0.06, BOTTOM = 0.94, TOL = 0.025, CTOL = 0.03;
+const LV_ROLL = 1.0, LV_PITCH = 2.0, YAW_OK = 6, SIDE_OK = 20;
+const QWEEKS = ["w1", "w8"]; // アンケートは最初（1週目）と最後（8週目）だけ
+const WK = ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8"];
+const WEEKS = Object.fromEntries(WK.map((k, i) => [k, `${i + 1}週目`]));
+const WEEK_NOTE = {w1: "アンケート", w8: "アンケート"};
+// 撮影の順番（1週目は再現性の確認のため2回ずつ。間で立ち位置からやり直す）。毎週、撮影後に結果を本人に見せる
+const PLAN = Object.fromEntries(WK.map(k => [k, k === "w1" ? [["side", 1], ["front", 1], ["side", 2], ["front", 2]] : [["side", 1], ["front", 1]]]));
+const PLANE = {side: "側面", front: "正面"};
+// 問1：矢状面の型 A〜D（X=どれも違う、?=わからない）／問2：前額面（0=傾きなし、T=体全体が傾く、B=体幹から曲がる、-R/-L=本人の右/左）
+const POSTURE_OPTS = [["A", "A"], ["B", "B"], ["C", "C"], ["D", "D"], ["X", "どれも違う"], ["?", "わからない"]];
+const LEAN_OPTS = [["0", "傾きなし"], ["T-R", "全体・右"], ["T-L", "全体・左"], ["B-R", "体幹・右"], ["B-L", "体幹・左"], ["X", "どれも違う"], ["?", "わからない"]];
+const optLabel = (opts, v) => (opts.find(o => o[0] === v) || [v, v == null ? "" : String(v)])[1];
+const Q_METHOD = {self: "本人入力", proxy: "代理入力", paper: "紙"};
+// 画面に出す質問文（紙のアンケートと同じ文言）
+const Q_TEXT = [
+  "横から見たとき、今のご自分の立ち姿にいちばん近いものを1つ選んでください。",
+  "正面から見たとき、今のご自分の体の左右の傾きにいちばん近いものを1つ選んでください。",
+  "この1か月で、ご自分の姿勢を意識したことはどのくらいありましたか。いちばん近いものを1つ選んでください。"];
+const AWARE_LABELS = ["まったくなかった", "あまりなかった", "ときどきあった", "よくあった", "ほぼ毎日あった"];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const clamp = (v, a = -1, b = 1) => Math.max(a, Math.min(b, v));
+const deg = r => r * 180 / Math.PI;
+const mid = (a, b) => ({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2});
+const ema = (prev, v, k) => (prev == null || v == null) ? v : prev + (v - prev) * k;
+const fmt = (v, u = "") => v == null || isNaN(v) ? "–" : v.toFixed(1) + u;
+const r4 = v => v == null ? null : Math.round(v * 10000) / 10000;
+const mean = a => { const b = a.filter(v => v != null && !isNaN(v)); return b.length ? b.reduce((s, v) => s + v, 0) / b.length : null; };
+
+function showMsg(t, ms) {
+  const m = $("msg"); m.textContent = t; m.style.display = "block";
+  clearTimeout(showMsg.t); if (ms) showMsg.t = setTimeout(() => m.style.display = "none", ms);
+}
+const hideMsg = () => $("msg").style.display = "none";
+
+/* ---------- データ（この端末のブラウザ内だけ） ---------- */
+const KEY = "posture_research_v1";
+let DB = null;
+try { DB = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!DB || !DB.people) DB = {next: 1, side: "right", people: {}};
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(DB)); }
+  catch (e) { showMsg("保存できませんでした。CSVで保存してから容量を空けてください。", 4000); }
+}
+const IMGS = {}; // 写真はメモリ上だけ：IMGS[id][week][plane+trial] = dataURL
+function sess(id, w) {
+  const p = DB.people[id]; p.sessions = p.sessions || {};
+  return p.sessions[w] = p.sessions[w] || {selfPosture: null, selfLean: null, selfAware: null, qMethod: null, qTime: null, shots: {}, attempts: {}, start: null, end: null};
+}
+const taskKey = (plane, trial) => plane + trial;
+const weekDone = (id, w) => { const s = DB.people[id].sessions?.[w]; return !!s && PLAN[w].every(([pl, t]) => s.shots[taskKey(pl, t)]); };
+
+/* ---------- 画面の切り替え ---------- */
+function page(id) {
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id === id));
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("print"));
+  scrollTo(0, 0);
+}
+
+/* ---------- ホーム ---------- */
+function renderHome() {
+  $("side").value = DB.side;
+  const ids = Object.keys(DB.people).sort();
+  $("people").innerHTML = ids.length ? ids.map(id => {
+    const pills = Object.keys(WEEKS).map(w => `<span class="pill ${weekDone(id, w) ? "done" : ""}">${WEEKS[w]}${weekDone(id, w) ? " ✓" : ""}</span>`).join(" ");
+    return `<button data-id="${esc(id)}"><b>${esc(id)}</b><span>${pills}</span></button>`;
+  }).join("") : `<p class="sub">まだ対象者がいません。</p>`;
+  $("people").querySelectorAll("button").forEach(b => b.onclick = () => openSess(b.dataset.id, null));
+}
+$("newId").onclick = () => {
+  const id = "P" + String(DB.next).padStart(2, "0");
+  DB.next++; DB.people[id] = {created: new Date().toISOString(), sessions: {}}; save();
+  openSess(id, "w1");
+  showMsg(`整理番号 ${id} を発行しました。紙の対応表に記入してください。`, 3500);
+};
+$("side").onchange = () => {
+  const has = Object.values(DB.people).some(p => Object.keys(p.sessions || {}).length);
+  if (has && !confirm("すでに撮影したデータがあります。向ける側を変えると、対象者の間で条件がそろわなくなります。変更しますか？")) { $("side").value = DB.side; return; }
+  DB.side = $("side").value; save();
+};
+$("wipe").onclick = () => {
+  if (!confirm("この端末に保存した全員のデータを消します。CSVで保存しましたか？")) return;
+  if (!confirm("本当に消しますか？元に戻せません。")) return;
+  DB = {next: 1, side: DB.side, people: {}}; save(); renderHome(); showMsg("消去しました", 1500);
+};
+
+/* ---------- 対象者ごとの測定画面 ---------- */
+let curId = null, curWeek = "w1";
+function openSess(id, w) {
+  curId = id;
+  if (!w) w = Object.keys(WEEKS).find(k => !weekDone(id, k)) || "w8";
+  curWeek = w; page("pSess"); renderSess();
+}
+$("backHome").onclick = () => { page("pHome"); renderHome(); };
+
+function renderSess() {
+  const id = curId, w = curWeek, s = sess(id, w);
+  $("sId").textContent = id;
+  $("weeks").innerHTML = Object.keys(WEEKS).map(k => `<button data-w="${k}" class="${k === w ? "on" : ""}">${WEEKS[k]}${weekDone(id, k) ? " ✓" : ""}<span class="sub">${WEEK_NOTE[k] || ""}</span></button>`).join("");
+  $("weeks").querySelectorAll("button").forEach(b => b.onclick = () => { curWeek = b.dataset.w; renderSess(); });
+
+  const seg = (name, val, opts) => `<div class="seg" data-f="${name}">${(opts || [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]]).map(([v, t]) => `<button data-v="${v}" class="${val === v ? "on" : ""}">${t}</button>`).join("")}</div>`;
+  const needQ = QWEEKS.includes(w);
+  const answered = !needQ || !!(s.selfPosture && s.selfLean && s.selfAware);
+  const tasks = PLAN[w].map(([pl, t]) => {
+    const k = taskKey(pl, t), shot = s.shots[k];
+    const retest = w === "w1" && t === 2;
+    const status = shot ? `<span class="pill done">撮影済み${shot.aligned ? "" : "（ガイド未達）"}</span>` : `<span class="pill">未撮影</span>`;
+    return `<div class="task"><div><b>${PLANE[pl]}・${t}回目</b> ${status}${retest ? `<div class="sub">一度その場を離れてもらい、立ち位置からやり直して撮影</div>` : ""}</div>
+      <button data-pl="${pl}" data-t="${t}" class="${shot ? "" : "main"}" ${answered ? "" : "disabled"}>${shot ? "撮り直す" : "撮影する"}</button></div>`;
+  }).join("");
+  const done = weekDone(id, w);
+  const fbBtn = `<button class="main" id="toFb" style="width:100%" ${done ? "" : "disabled"}>結果を本人に見せる（フィードバック）</button>`;
+
+  $("weekBody").innerHTML = `
+    <div class="card">
+      <h3 style="margin-top:0">① アンケート（撮影の前に）${gasBadge()}</h3>
+      ${!needQ ? `<p class="sub">この回はアンケートはありません。</p>` : (s.selfPosture && s.selfLean && s.selfAware)
+        ? `<p><span class="pill done">回答済み</span> ${Q_METHOD[s.qMethod] || ""}${s.qTime ? `・${new Date(s.qTime).toLocaleTimeString()}` : ""}</p>
+           <p class="sub">問1：${optLabel(POSTURE_OPTS, s.selfPosture)}　問2：${optLabel(LEAN_OPTS, s.selfLean)}　問3：${s.selfAware}</p>
+           <button id="qRedo">回答をやり直す</button>`
+        : `<p class="sub">端末を本人に渡し、画面の質問を読み上げてください。言葉は変えないでください。答えを促したり、良し悪しを伝えたりしないでください。</p>
+           <div class="row"><button class="main" id="qSelf">本人が入力する</button><button id="qProxy">代理で入力する（本人が指さし）</button></div>`}
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">② 撮影</h3>
+      ${answered ? "" : `<p class="warnbox">アンケートに答えてもらってから撮影します。</p>`}
+      <p class="sub">「普段どおり楽に立ってください」と声をかけ、良い姿勢をとるような指示はしません。側面は<b>${DB.side === "right" ? "右側面" : "左側面"}</b>をカメラに向けます。</p>
+      ${tasks}
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">③ 痛み・こり、本人の言葉 ${recBadge("weekly")}</h3>
+      <p>痛み・こりの強さ（0＝なし、10＝これ以上ない）</p>
+      <div class="seg n11" data-f="nrs">${[0,1,2,3,4,5,6,7,8,9,10].map(v => `<button data-v="${v}" class="${s.nrs === v ? "on" : ""}">${v}</button>`).join("")}<button data-v="na" class="${s.nrs === "na" ? "on" : ""}" style="grid-column:span 5">症状なし・聞かない</button></div>
+      <p>本人の言葉（気づき、生活での変化）</p>
+      <textarea id="words" rows="3" placeholder="本人の言葉のまま。名前や住所など個人が分かることは書かない">${esc(s.words || "")}</textarea>
+    </div>
+    ${QWEEKS.includes(w) ? `<div class="card">
+      <h3 style="margin-top:0">④ 身体機能（この回だけ）${recBadge("physical")}</h3>
+      <label>ファンクショナルリーチ（cm）<input type="number" inputmode="decimal" step="0.1" id="phFrt" value="${s.phys?.frt ?? ""}"></label>
+      <label>Timed Up and Go（秒）<input type="number" inputmode="decimal" step="0.01" id="phTug" value="${s.phys?.tug ?? ""}"></label>
+      <label>壁−後頭部距離（cm。円背・頭部前方位の人だけ）<input type="number" inputmode="decimal" step="0.1" id="phWall" value="${s.phys?.wall ?? ""}"></label>
+      <p class="sub">TUGの補助具の有無などは、「本人の言葉」ではなく担当者のメモに残してください。</p>
+    </div>` : ""}
+    ${fbBtn}
+    <p class="note">${s.start ? `この回の開始 ${new Date(s.start).toLocaleTimeString()}` : ""}${s.end ? `／撮影終了 ${new Date(s.end).toLocaleTimeString()}（所要 ${((s.end - s.start) / 60000).toFixed(1)}分）` : ""}</p>`;
+
+  $("weekBody").querySelectorAll('.seg[data-f="nrs"] button').forEach(b => b.onclick = () => {
+    s.nrs = b.dataset.v === "na" ? "na" : +b.dataset.v; save(); enqueue("weekly", id, w); renderSess();
+  });
+  if ($("words")) $("words").onchange = () => { s.words = $("words").value.trim(); save(); enqueue("weekly", id, w); };
+  [["phFrt", "frt"], ["phTug", "tug"], ["phWall", "wall"]].forEach(([el, k]) => { if ($(el)) $(el).onchange = () => {
+    s.phys = s.phys || {}; const v = $(el).value.trim(); s.phys[k] = v === "" ? null : +v; save(); enqueue("physical", id, w); renderSess();
+  }; });
+  if ($("qSelf")) $("qSelf").onclick = () => startQ("self");
+  if ($("qProxy")) $("qProxy").onclick = () => startQ("proxy");
+  if ($("qRedo")) $("qRedo").onclick = () => {
+    if (Object.keys(s.shots).length && !confirm("すでに撮影しています。アンケートは撮影の前に答える決まりです。それでもやり直しますか？")) return;
+    s.selfPosture = s.selfLean = s.selfAware = null; s.qMethod = null; s.qTime = null; save(); renderSess();
+  };
+  $("weekBody").querySelectorAll(".task button").forEach(b => b.onclick = () => startTask(b.dataset.pl, +b.dataset.t));
+  if ($("toFb")) $("toFb").onclick = () => openFb(id, w);
+}
+
+/* ---------- アンケート回答の送信（匿名化したGAS） ---------- */
+// 送る内容：整理番号・週・回答・回答時刻だけ。写真・座標・名前は送らない。
+DB.gas = DB.gas || {url: "", key: "", outbox: []};
+function recBadge(type) {
+  if (!DB.gas.url) return "";
+  const s = sess(curId, curWeek);
+  const has = type === "weekly" ? (s.nrs != null || s.words) : type === "physical" ? (s.phys && Object.values(s.phys).some(v => v != null)) : s.qTime;
+  if (!has) return "";
+  return DB.gas.outbox.some(o => o.type === type && o.id === curId && o.week === curWeek) ? ` <span class="pill">未送信</span>` : ` <span class="pill done">送信済み</span>`;
+}
+const gasBadge = () => recBadge("survey");
+function renderGas() {
+  $("gasUrl").value = DB.gas.url; $("gasKey").value = DB.gas.key;
+  $("gasStat").textContent = !DB.gas.url ? "URL未設定（この端末にだけ保存されます）" : `未送信 ${DB.gas.outbox.length} 件`;
+}
+function buildRec(type, id, w) {
+  const s = sess(id, w);
+  if (type === "survey") return {type, id, week: w, method: s.qMethod, q1: s.selfPosture, q2: s.selfLean, q3: s.selfAware, qTime: s.qTime, qSec: s.qSec, ver: VERSION};
+  if (type === "physical") return {type, id, week: w, frt: s.phys?.frt ?? null, tug: s.phys?.tug ?? null, wall: s.phys?.wall ?? null, ver: VERSION};
+  const v = weekValues(id, w) || {}, n = Object.keys(s.shots).length;
+  return {type, id, week: w, shots: n, headFwd: v.headFwd, trunkFwd: v.trunkFwd, trunkLean: v.trunkLean, shoulder: v.shoulder, pelvis: v.pelvis, trunkLat: v.trunkLat, headLat: v.headLat, nrs: s.nrs ?? null, words: s.words || "", ver: VERSION};
+}
+function enqueue(type, id, w) {
+  DB.gas.outbox = DB.gas.outbox.filter(o => !(o.type === type && o.id === id && o.week === w));
+  DB.gas.outbox.push(buildRec(type, id, w));
+  save(); flushGas();
+}
+let gasBusy = false;
+async function flushGas(test) {
+  if (!DB.gas.url || gasBusy) return;
+  gasBusy = true;
+  try {
+    const queue = test ? [{test: true}] : DB.gas.outbox.slice();
+    for (const rec of queue) {
+      const r = await fetch(DB.gas.url, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify({key: DB.gas.key, rec})});
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || "送信失敗");
+      if (!test) { DB.gas.outbox = DB.gas.outbox.filter(o => !(o.type === rec.type && o.id === rec.id && o.week === rec.week)); save(); }
+    }
+    if (test) showMsg("接続できました", 2000);
+  } catch (e) { showMsg("送信できませんでした（あとで再送します）：" + e.message, 3500); }
+  gasBusy = false; renderGas();
+  if (curId && $("pSess").classList.contains("on")) renderSess();
+}
+$("gasSave").onclick = () => { DB.gas.url = $("gasUrl").value.trim(); DB.gas.key = $("gasKey").value.trim(); save(); renderGas(); if (DB.gas.url) flushGas(true); };
+$("gasFlush").onclick = () => flushGas();
+window.addEventListener("online", () => flushGas());
+
+/* ---------- 本人入力のアンケート（1画面1問） ---------- */
+let Q = null;
+function startQ(method) { hideMsg(); Q = {method, step: 0, ans: [null, null, null], t0: Date.now(), flipS: false, flipF: false}; page("pQ"); renderQ(); }
+function renderQ() {
+  const st = Q.step;
+  $("qBack").style.visibility = st > 0 && st < 3 ? "visible" : "hidden";
+  $("qStep").textContent = st < 3 ? `問${st + 1} / 3` : "";
+  if (st === 3) {
+    $("qBody").innerHTML = `<div class="qdone"><p>ご回答ありがとうございました。</p><p>端末を担当者にお返しください。</p>
+      <button class="main" id="qFinish" style="margin-top:30px">（担当者）回答を記録して撮影へ進む</button></div>`;
+    $("qFinish").onclick = finishQ; return;
+  }
+  const cur = Q.ans[st];
+  let body = `<div class="qtext">問${st + 1}　${Q_TEXT[st]}</div>`;
+  if (st < 2) {
+    const flip = st === 0 ? Q.flipS : Q.flipF;
+    const figs = st === 0
+      ? SAG.map((f, i) => `<button data-v="${f.n}" class="${cur === f.n ? "on" : ""}">${sagFigure(i)}${f.n}</button>`).join("")
+      : [["0", "傾きなし"], ["T", "少し傾く"], ["B", "体幹から曲がる"]].map(([k, w], i) => `<button data-v="${k}" class="${cur && cur[0] === k ? "on" : ""}">${leanFigure(i)}<small>${w}</small></button>`).join("");
+    body += st === 0
+      ? `<p class="qnote">図の向きは、下のボタンで左右を入れかえられます。</p>`
+      : `<p class="qnote">図は<b>鏡に映った姿</b>のように見てください。図の右側が、あなたの右側です。</p>`;
+    body += `<div class="qfigs ${st === 0 ? "c4" : "c3"} ${flip ? "flip" : ""}" id="qf">${figs}</div>
+      <div class="row" style="margin-top:10px"><button id="qFlip">左右を入れかえる</button></div><p class="qnote" id="qCap" style="margin-top:6px"></p>
+      <div class="qopts two"><button data-v="X" class="${cur === "X" ? "on" : ""}">どれも違う</button><button data-v="?" class="${cur === "?" ? "on" : ""}">わからない</button></div>`;
+  } else {
+    body += `<div class="qopts">${AWARE_LABELS.map((t, i) => `<button data-v="${i + 1}" class="${cur === i + 1 ? "on" : ""}"><b>${i + 1}</b>${t}</button>`).join("")}</div>`;
+  }
+  $("qBody").innerHTML = body;
+  if (st < 2) {
+    const key = st === 0 ? "flipS" : "flipF";
+    const cap = () => { $("qCap").textContent = st === 0 ? `図は${Q.flipS ? "左" : "右"}向きです。` : `この図は、あなたの${Q.flipF ? "左" : "右"}に傾いた姿です。`; };
+    cap();
+    $("qFlip").onclick = () => { Q[key] = !Q[key]; $("qf").classList.toggle("flip", Q[key]); cap(); };
+  }
+  $("qBody").querySelectorAll("button[data-v]").forEach(b => b.onclick = () => {
+    let v = b.dataset.v;
+    if (st === 1 && (v === "T" || v === "B")) v += Q.flipF ? "-L" : "-R";
+    Q.ans[st] = st === 2 ? +v : v; b.classList.add("on");
+    setTimeout(() => { Q.step++; renderQ(); scrollTo(0, 0); }, 350); // 押したことが分かるよう少し待って次へ
+  });
+}
+function finishQ() {
+  const s = sess(curId, curWeek);
+  [s.selfPosture, s.selfLean, s.selfAware] = Q.ans;
+  s.qMethod = Q.method; s.qTime = new Date().toISOString(); s.qSec = Math.round((Date.now() - Q.t0) / 1000);
+  save(); enqueue("survey", curId, curWeek); Q = null; page("pSess"); renderSess();
+}
+$("qBack").onclick = () => { if (Q && Q.step > 0) { Q.step--; renderQ(); } };
+$("qQuit").onclick = () => { if (confirm("アンケートを中止しますか？回答は記録されません。")) { Q = null; page("pSess"); renderSess(); } };
+
+/* ---------- カメラと姿勢推定 ---------- */
+let pose = null, stream = null, auto = true, running = false;
+let okSince = 0, lastShot = 0, lastT = -1, lastHud = 0, sensorSeen = false, oriOn = false;
+const tilt = {roll: 0, pitch: 0, has: false};
+let st = null, task = null;
+
+function onOri(e) {
+  if (e.beta == null || e.gamma == null) return;
+  sensorSeen = true;
+  const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180;
+  const ux = -Math.cos(b) * Math.sin(g), uy = Math.sin(b), uz = Math.cos(b) * Math.cos(g);
+  const roll = deg(Math.atan2(ux, uy)), pitch = deg(Math.atan2(uz, Math.hypot(ux, uy)));
+  const k = tilt.has ? 0.25 : 1;
+  tilt.roll += (roll - tilt.roll) * k; tilt.pitch += (pitch - tilt.pitch) * k; tilt.has = true;
+}
+
+async function loadModel() {
+  if (pose) return;
+  showMsg("姿勢モデルを読み込み中…");
+  try {
+    let lib = null;
+    for (const u of [LIB + "/vision_bundle.mjs", LIB]) { try { lib = await import(u); if (lib.PoseLandmarker) break; } catch (e) {} }
+    if (!lib || !lib.PoseLandmarker) throw new Error("lib");
+    const {PoseLandmarker, FilesetResolver} = lib;
+    const fs = await FilesetResolver.forVisionTasks(WASM);
+    const opt = d => ({baseOptions: {modelAssetPath: MODEL, delegate: d}, runningMode: "VIDEO", numPoses: 1, outputSegmentationMasks: true});
+    try { pose = await PoseLandmarker.createFromOptions(fs, opt("GPU")); }
+    catch (e) { pose = await PoseLandmarker.createFromOptions(fs, opt("CPU")); }
+    hideMsg();
+  } catch (e) { showMsg("姿勢モデルを読み込めませんでした。通信環境を確認してください。"); }
+}
+
+async function startTask(plane, trial) {
+  const s = sess(curId, curWeek), k = taskKey(plane, trial);
+  s.attempts[k] = (s.attempts[k] || 0) + 1;
+  if (!s.start) s.start = Date.now();
+  save();
+  task = {id: curId, week: curWeek, plane, trial, t0: Date.now()};
+  if (!oriOn) {
+    try { if (typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission().catch(() => {}); } catch (e) {}
+    addEventListener("deviceorientation", onOri); oriOn = true;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment", width: {ideal: 1280}, height: {ideal: 1280}}, audio: false});
+    $("video").srcObject = stream; await $("video").play();
+  } catch (e) { showMsg("カメラを起動できませんでした（" + e.name + "）。https のページで開いているか確認してください。", 4000); return; }
+  st = null; okSince = 0; lastShot = performance.now();
+  $("cam").classList.add("on"); running = true;
+  loadModel(); requestAnimationFrame(loop);
+  if (plane === "side") showMsg(`${DB.side === "right" ? "右" : "左"}側面をカメラに向けて、真横を向いて立ってもらってください`, 2500);
+}
+
+function stopCam() {
+  running = false; $("cam").classList.remove("on");
+  if (stream) stream.getTracks().forEach(t => t.stop()); stream = null;
+}
+$("camBack").onclick = () => { stopCam(); renderSess(); };
+$("shot").onclick = () => capture();
+$("bAuto").onclick = () => { auto = !auto; $("bAuto").classList.toggle("on", auto); };
+
+// 姿勢の数値の計算（座標はピクセル）
+// 側面：前方向（鼻のある側）をプラスとする
+//   頭の前方位角＝肩→耳の線と鉛直線のなす角（耳が肩より前でプラス）
+//   体幹前傾角＝腰→肩の線と鉛直線のなす角（肩が腰より前でプラス）
+function sideMetrics(P, near) {
+  const I = near === "right" ? {ear: 8, sh: 12, hip: 24, ank: 28} : {ear: 7, sh: 11, hip: 23, ank: 27};
+  const ear = P(I.ear), sh = P(I.sh), hip = P(I.hip), ank = P(I.ank), nose = P(0);
+  const fs = Math.sign(nose.x - ear.x) || 1;
+  return {
+    headFwd: deg(Math.atan2((ear.x - sh.x) * fs, sh.y - ear.y)),
+    trunkFwd: deg(Math.atan2((sh.x - hip.x) * fs, hip.y - sh.y)),
+    pts: {ear, sh, hip, ank}, fs
+  };
+}
+function frontMetrics(P, bodyH) {
+  const ls = P(11), rs = P(12), lh = P(23), rh = P(24), nose = P(0);
+  const shM = mid(ls, rs), hpM = mid(lh, rh);
+  const tiltOf = (a, b) => { const [p, q] = a.x < b.x ? [a, b] : [b, a]; return deg(Math.atan2(q.y - p.y, q.x - p.x)); };
+  // 上半身の左右の傾き：腰の中心→肩の中心の線と鉛直線のなす角。本人の右へ傾くとプラス
+  // （画像上で本人の右がどちらかは、左肩→右肩の向きで判定するので、カメラの左右反転に左右されない）
+  const u = Math.sign(rs.x - ls.x) || 1;
+  return {
+    trunkLean: deg(Math.atan2((shM.x - hpM.x) * u, hpM.y - shM.y)),
+    shoulder: tiltOf(ls, rs), pelvis: tiltOf(lh, rh),
+    trunkLat: (shM.x - hpM.x) / bodyH * 100, headLat: (nose.x - hpM.x) / bodyH * 100,
+    pts: {ls, rs, lh, rh, shM, hpM}
+  };
+}
+
+function analyze(r, vw, vh) {
+  const lm = r.landmarks && r.landmarks[0], wl = r.worldLandmarks && r.worldLandmarks[0];
+  const m = r.segmentationMasks && r.segmentationMasks[0];
+  let headTop = null;
+  if (m && lm) {
+    try {
+      const a = m.getAsFloat32Array(), w = m.width, h = m.height;
+      const cx = lm[0].x, x0 = Math.max(0, Math.floor((cx - 0.12) * w)), x1 = Math.min(w, Math.ceil((cx + 0.12) * w));
+      outer: for (let y = 0; y < h; y += 2) for (let x = x0; x < x1; x += 2) if (a[y * w + x] > 0.5) { headTop = y / h; break outer; }
+    } catch (e) {}
+  }
+  if (m) { try { m.close(); } catch (e) {} }
+  if (!lm) { st = null; return; }
+  const P = i => ({x: lm[i].x * vw, y: lm[i].y * vh});
+  const shY = (lm[11].y + lm[12].y) / 2;
+  if (headTop == null) { const eyeY = Math.min(lm[2].y, lm[5].y); headTop = eyeY - 0.55 * (shY - eyeY); }
+  const feetY = Math.max(...[27, 28, 29, 30, 31, 32].map(i => lm[i].y));
+  const footVis = Math.max(lm[29].visibility ?? 1, lm[30].visibility ?? 1);
+  const bodyH = Math.max(1, (feetY - headTop) * vh);
+
+  // 体の向き：正面はyaw（0°で正対）、側面はside（0°で真横）
+  let yaw = null, side = null, near = null;
+  if (wl) {
+    const dx = Math.abs(wl[11].x - wl[12].x), dz = wl[11].z - wl[12].z;
+    yaw = deg(Math.atan2(dz, dx || 1e-6));
+    side = deg(Math.atan2(dx, Math.abs(dz) || 1e-6));
+    near = wl[12].z < wl[11].z ? "right" : "left";
+  } else {
+    near = (lm[12].visibility ?? 0) >= (lm[11].visibility ?? 0) ? "right" : "left";
+  }
+  const plane = task ? task.plane : "front";
+  const nearUse = plane === "side" ? DB.side : near;
+  const sm = sideMetrics(P, nearUse), fm = frontMetrics(P, bodyH);
+  const baseX = plane === "side"
+    ? (sm.pts.hip.x / vw + sm.pts.ank.x / vw) / 2
+    : ((fm.pts.hpM.x / vw) + (lm[27].x + lm[28].x) / 2) / 2;
+
+  const k = 0.4, p = st || {};
+  st = {
+    top: ema(p.top, headTop, k), feetY: ema(p.feetY, feetY, k), baseX: ema(p.baseX, baseX, k),
+    yaw: ema(p.yaw, yaw, 0.3), side: ema(p.side, side, 0.3), near, footOk: footVis > 0.5,
+    headFwd: ema(p.headFwd, sm.headFwd, k), trunkFwd: ema(p.trunkFwd, sm.trunkFwd, k),
+    trunkLean: ema(p.trunkLean, fm.trunkLean, k), shoulder: ema(p.shoulder, fm.shoulder, k), pelvis: ema(p.pelvis, fm.pelvis, k),
+    trunkLat: ema(p.trunkLat, fm.trunkLat, k), headLat: ema(p.headLat, fm.headLat, k),
+    sp: sm.pts, fp: fm.pts, noseX: lm[0].x, lm: lm.map(q => [r4(q.x), r4(q.y), r4(q.z), r4(q.visibility ?? null)])
+  };
+}
+
+function checks() {
+  const c = {level: null, top: false, bottom: false, center: false, orient: null};
+  if (tilt.has) c.level = Math.abs(tilt.roll) < LV_ROLL && Math.abs(tilt.pitch) < LV_PITCH;
+  if (st) {
+    c.top = Math.abs(st.top - TOP) < TOL;
+    c.bottom = st.footOk && Math.abs(st.feetY - BOTTOM) < TOL;
+    c.center = Math.abs(st.baseX - 0.5) < CTOL;
+    if (task.plane === "side") { if (st.side != null) c.orient = st.side < SIDE_OK && st.near === DB.side; c.wrongSide = st.near !== DB.side; }
+    else if (st.yaw != null) c.orient = Math.abs(st.yaw) < YAW_OK;
+  }
+  c.all = !!st && c.level !== false && c.top && c.bottom && c.center && c.orient !== false;
+  return c;
+}
+
+function hint(c) {
+  if (innerWidth > innerHeight) return "スマホを縦向きにしてください";
+  if (!pose) return "";
+  if (c.level === false) {
+    if (Math.abs(tilt.roll) >= LV_ROLL) return tilt.roll > 0 ? "スマホを少し左に回して水平に" : "スマホを少し右に回して水平に";
+    return tilt.pitch > 0 ? "カメラが下を向いています。上端を手前に起こして" : "カメラが上を向いています。上端を奥に倒して";
+  }
+  if (!st) return "全身が映るように立ってもらってください";
+  if (!st.footOk) return "足先まで映るようにしてください";
+  const ratio = st.feetY - st.top, target = BOTTOM - TOP;
+  if (ratio > target + TOL) return "少し離れてください";
+  if (ratio < target - TOL) return "少し近づいてください";
+  const midY = (st.top + st.feetY) / 2;
+  if (midY < 0.5 - TOL / 2) return "カメラの高さを少し上げてください";
+  if (midY > 0.5 + TOL / 2) return "カメラの高さを少し下げてください";
+  if (!c.center) return st.baseX < 0.5 ? "体が画面の左に寄っています" : "体が画面の右に寄っています";
+  if (c.orient === false) {
+    if (task.plane === "side") return c.wrongSide ? `反対向きです。${DB.side === "right" ? "右" : "左"}側面をカメラに向けてください` : "真横を向いてもらってください";
+    return "体をカメラにまっすぐ向けてください";
+  }
+  return "そろいました";
+}
+
+const ctx = $("cv").getContext("2d");
+function line(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+function label(t, x, y, col, dpr) {
+  ctx.font = `${13 * dpr}px sans-serif`; ctx.fillStyle = "rgba(0,0,0,.55)";
+  const w = ctx.measureText(t).width; ctx.fillRect(x - 4 * dpr, y - 14 * dpr, w + 8 * dpr, 19 * dpr);
+  ctx.fillStyle = col; ctx.fillText(t, x, y);
+}
+
+function draw(g, c) {
+  const {ox, oy, dw, dh, dpr} = g;
+  const X = x => ox + x * dw, Y = y => oy + y * dh;
+  const OK = "#5fd38d", NG = "rgba(255,255,255,.85)";
+  const cx = X(0.5), cy = Y(0.5);
+  ctx.lineWidth = 1.2 * dpr; ctx.setLineDash([]); ctx.strokeStyle = "rgba(255,255,255,.3)";
+  line(ox, cy, ox + dw, cy);
+  ctx.strokeStyle = c.center ? OK : "rgba(255,255,255,.3)"; ctx.lineWidth = (c.center ? 3 : 1.2) * dpr;
+  line(cx, oy, cx, oy + dh);
+  ctx.lineWidth = 2.5 * dpr; ctx.setLineDash([10 * dpr, 6 * dpr]);
+  ctx.strokeStyle = c.top ? OK : NG; line(ox, Y(TOP), ox + dw, Y(TOP));
+  ctx.strokeStyle = c.bottom ? OK : NG; line(ox, Y(BOTTOM), ox + dw, Y(BOTTOM));
+  ctx.setLineDash([]);
+  label("頭のてっぺん", ox + 8 * dpr, Y(TOP) - 6 * dpr, c.top ? OK : "#fff", dpr);
+  label("足の裏", ox + 8 * dpr, Y(BOTTOM) + 20 * dpr, c.bottom ? OK : "#fff", dpr);
+
+  if (st) {
+    const vw = $("video").videoWidth, vh = $("video").videoHeight;
+    const PX = p => [X(p.x / vw), Y(p.y / vh)];
+    {
+      ctx.strokeStyle = "#ffd24a"; ctx.lineWidth = 2 * dpr;
+      if (task.plane === "side") { const s = st.sp; line(...PX(s.ear), ...PX(s.sh)); line(...PX(s.sh), ...PX(s.hip)); }
+      else { const s = st.fp; line(...PX(s.ls), ...PX(s.rs)); line(...PX(s.lh), ...PX(s.rh)); line(...PX(s.shM), ...PX(s.hpM)); }
+    }
+    ctx.fillStyle = c.top ? OK : "#ff7a66";
+    ctx.beginPath(); ctx.arc(X(st.noseX), Y(st.top), 6 * dpr, 0, 7); ctx.fill();
+    ctx.strokeStyle = c.bottom ? OK : "#ff7a66"; ctx.lineWidth = 3 * dpr;
+    line(X(st.baseX) - 40 * dpr, Y(st.feetY), X(st.baseX) + 40 * dpr, Y(st.feetY));
+    ctx.fillStyle = c.center ? OK : "#ff7a66";
+    ctx.beginPath(); const bx = X(st.baseX), by = Y(BOTTOM) + 4 * dpr;
+    ctx.moveTo(bx, by); ctx.lineTo(bx - 8 * dpr, by + 12 * dpr); ctx.lineTo(bx + 8 * dpr, by + 12 * dpr); ctx.fill();
+  }
+  // 水平器
+  const R = Math.min(dw, dh) * 0.11;
+  ctx.lineWidth = 1.5 * dpr; ctx.strokeStyle = "rgba(255,255,255,.55)";
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, R * 0.2, 0, 7); ctx.stroke();
+  if (tilt.has) {
+    const bx = cx + clamp(tilt.roll / 8) * R, by = cy + clamp(tilt.pitch / 8) * R;
+    ctx.fillStyle = c.level ? OK : "#ff7a66"; ctx.beginPath(); ctx.arc(bx, by, R * 0.16, 0, 7); ctx.fill();
+  } else label(sensorSeen ? "" : "傾きセンサーなし", cx - 50 * dpr, cy + 5 * dpr, "#ccc", dpr);
+  // 体の向きゲージ（正面：0°で正対、側面：0°で真横）
+  const gy = cy + R + 22 * dpr, val = task.plane === "side" ? st && st.side : st && st.yaw;
+  const lim = task.plane === "side" ? 40 : 20;
+  ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 4 * dpr; ctx.lineCap = "round";
+  line(cx - R, gy, cx + R, gy); ctx.lineCap = "butt";
+  ctx.lineWidth = 1.5 * dpr; line(cx, gy - 7 * dpr, cx, gy + 7 * dpr);
+  if (val != null) { ctx.fillStyle = c.orient ? OK : "#ff7a66"; ctx.beginPath(); ctx.arc(cx + clamp(val / lim) * R, gy, 7 * dpr, 0, 7); ctx.fill(); }
+  label(task.plane === "side" ? "真横" : "体の向き", cx - 26 * dpr, gy + 26 * dpr, "#fff", dpr);
+  if (c.all && okSince) {
+    const f = clamp((performance.now() - okSince) / 1200, 0, 1);
+    ctx.strokeStyle = OK; ctx.lineWidth = 5 * dpr;
+    ctx.beginPath(); ctx.arc(cx, cy, R + 8 * dpr, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.stroke();
+  }
+}
+
+function updateHud(c) {
+  const chip = (t, v) => `<span class="chip ${v === null ? "" : v ? "ok" : "ng"}">${t}</span>`;
+  $("chips").innerHTML = `<span class="chip t">${esc(task.id)}・${WEEKS[task.week]}・${PLANE[task.plane]}${task.trial}回目</span>`
+    + chip("水平 " + (tilt.has ? `${tilt.roll.toFixed(1)}° / ${tilt.pitch.toFixed(1)}°` : "–"), c.level)
+    + chip("頭", st ? c.top : false) + chip("足", st ? c.bottom : false) + chip("中心", st ? c.center : false)
+    + chip(task.plane === "side" ? "真横" : "向き", c.orient);
+  $("hint").textContent = hint(c);
+}
+
+function loop() {
+  if (!running) return;
+  requestAnimationFrame(loop);
+  const video = $("video"), cv = $("cv"), vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw) return;
+  const dpr = devicePixelRatio || 1;
+  const W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const s = Math.min(W / vw, H / vh), dw = vw * s, dh = vh * s, ox = (W - dw) / 2, oy = (H - dh) / 2;
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(video, ox, oy, dw, dh);
+  if (pose && video.currentTime !== lastT) {
+    lastT = video.currentTime;
+    try { analyze(pose.detectForVideo(video, performance.now()), vw, vh); } catch (e) {}
+  }
+  const c = checks(), now = performance.now();
+  if (c.all) { if (!okSince) okSince = now; } else okSince = 0;
+  draw({ox, oy, dw, dh, dpr}, c);
+  if (now - lastHud > 150) { lastHud = now; updateHud(c); }
+  if (auto && c.all && okSince && now - okSince > 1200 && now - lastShot > 2500) capture(c);
+}
+
+// 結果画像のマーキング：緑の骨格＋オレンジの関節点＋赤の基準線＋肩(青)・骨盤(紫)の傾き線と水平基準(灰)
+const BONES = [[11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 25], [25, 27], [24, 26], [26, 28],
+  [27, 29], [29, 31], [27, 31], [28, 30], [30, 32], [28, 32], [15, 17], [15, 19], [15, 21], [16, 18], [16, 20], [16, 22]];
+function markPhoto(o, vw, vh, plane, lm) {
+  const ok = i => lm[i] && (lm[i][3] == null || lm[i][3] > 0.2);
+  const P = i => ({x: lm[i][0] * vw, y: lm[i][1] * vh});
+  const mid = (a, b) => ({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2});
+  const u = Math.max(3, vw / 280);
+  const seg = (a, b, col, w, dash) => {
+    o.strokeStyle = col; o.lineWidth = w; o.setLineDash(dash || []);
+    o.beginPath(); o.moveTo(a.x, a.y); o.lineTo(b.x, b.y); o.stroke(); o.setLineDash([]);
+  };
+  const dash = [u * 4, u * 3];
+  const alongX = (a, b) => { // a→bの直線を画像の左右端まで延長
+    if (Math.abs(b.x - a.x) < 1e-3) return null;
+    const f = x => a.y + (x - a.x) * (b.y - a.y) / (b.x - a.x);
+    return [{x: 0, y: f(0)}, {x: vw, y: f(vw)}];
+  };
+  const alongY = (a, b) => { // a→bの直線を画像の上下端まで延長
+    if (Math.abs(b.y - a.y) < 1e-3) return null;
+    const f = y => a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y);
+    return [{x: f(0), y: 0}, {x: f(vh), y: vh}];
+  };
+  const GREY = "rgba(130,140,140,.9)";
+  o.lineCap = "round";
+  const ank = ok(27) && ok(28) ? mid(P(27), P(28)) : ok(27) ? P(27) : ok(28) ? P(28) : {x: vw / 2, y: vh * 0.95};
+  if (plane === "side") {
+    seg({x: 0, y: ank.y}, {x: vw, y: ank.y}, GREY, u, dash);          // 床面の水平基準
+    seg({x: ank.x, y: 0}, {x: ank.x, y: vh}, "#e53935", u * 1.2);     // 足首からの鉛直線
+  } else {
+    const ls = P(11), rs = P(12), lh = P(23), rh = P(24), shM = mid(ls, rs), hpM = mid(lh, rh);
+    for (const [a, b, col] of [[ls, rs, "#1e88e5"], [lh, rh, "#a259e6"]]) {
+      const m = mid(a, b);
+      seg({x: 0, y: m.y}, {x: vw, y: m.y}, GREY, u, dash);            // 水平基準
+      const e = alongX(a, b); if (e) seg(e[0], e[1], col, u, dash);     // 傾きの延長線
+    }
+    const ax = alongY(ank, shM); // 足元の中心→肩の中心：からだ全体の傾き
+    if (ax) seg(ax[0], ax[1], "#e53935", u * 1.2); else seg({x: ank.x, y: 0}, {x: ank.x, y: vh}, "#e53935", u * 1.2);
+    seg(ls, rs, "#1e88e5", u * 1.6); seg(lh, rh, "#a259e6", u * 1.6);
+  }
+  for (const [a, b] of BONES) if (ok(a) && ok(b)) seg(P(a), P(b), "#12b886", u);
+  const r = Math.max(4, vw / 100);
+  for (let i = 0; i < lm.length; i++) {
+    if (!ok(i)) continue;
+    const p = P(i); o.beginPath(); o.arc(p.x, p.y, i < 11 ? r * 0.8 : r, 0, 7);
+    o.fillStyle = "#ffb300"; o.fill(); o.strokeStyle = "#fff"; o.lineWidth = Math.max(1.5, u * 0.5); o.stroke();
+  }
+  o.lineCap = "butt";
+}
+
+function capture(c) {
+  if (!st || !task) { showMsg("人物が検出されていません", 1500); return; }
+  c = c || checks();
+  const video = $("video"), vw = video.videoWidth, vh = video.videoHeight;
+  // 結果シート用の画像（メモリ上だけ。保存しない）
+  const oc = document.createElement("canvas"); oc.width = vw; oc.height = vh;
+  const o = oc.getContext("2d"); o.drawImage(video, 0, 0, vw, vh);
+  markPhoto(o, vw, vh, task.plane, st.lm);
+  const k = taskKey(task.plane, task.trial);
+  ((IMGS[task.id] = IMGS[task.id] || {})[task.week] = IMGS[task.id][task.week] || {})[k] = oc.toDataURL("image/jpeg", 0.85);
+
+  const s = sess(task.id, task.week);
+  s.shots[k] = {
+    plane: task.plane, trial: task.trial, time: new Date().toISOString(),
+    elapsedSec: Math.round((Date.now() - task.t0) / 100) / 10, attempts: s.attempts[k] || 1,
+    aligned: !!c.all, roll: tilt.has ? r4(tilt.roll) : null, pitch: tilt.has ? r4(tilt.pitch) : null,
+    orient: task.plane === "side" ? r4(st.side) : r4(st.yaw), bodyPct: r4((st.feetY - st.top) * 100),
+    side: task.plane === "side" ? DB.side : null,
+    m: task.plane === "side"
+      ? {headFwd: r4(st.headFwd), trunkFwd: r4(st.trunkFwd)}
+      : {trunkLean: r4(st.trunkLean), shoulder: r4(st.shoulder), pelvis: r4(st.pelvis), trunkLat: r4(st.trunkLat), headLat: r4(st.headLat)},
+    lm: st.lm
+  };
+  if (weekDone(task.id, task.week)) { s.end = Date.now(); setTimeout(() => enqueue("weekly", task.id, task.week), 0); }
+  save();
+  lastShot = performance.now(); okSince = 0;
+  const f = $("flash"); f.style.opacity = .8; setTimeout(() => f.style.opacity = 0, 120);
+  showMsg(`${PLANE[task.plane]}${task.trial}回目を記録しました${c.all ? "" : "（ガイドがそろっていない状態で撮影）"}`, 1800);
+  setTimeout(() => { stopCam(); renderSess(); }, 700);
+}
+
+/* ---------- 結果シート ---------- */
+function weekValues(id, w) {
+  const s = DB.people[id].sessions?.[w]; if (!s) return null;
+  const shots = Object.values(s.shots);
+  const avg = (pl, f) => mean(shots.filter(x => x.plane === pl).map(x => x.m[f]));
+  return {headFwd: avg("side", "headFwd"), trunkFwd: avg("side", "trunkFwd"), trunkLean: avg("front", "trunkLean"), shoulder: avg("front", "shoulder"),
+    pelvis: avg("front", "pelvis"), trunkLat: avg("front", "trunkLat"), headLat: avg("front", "headLat")};
+}
+function openFb(id, w) {
+  const ws = WK.slice(0, WK.indexOf(w) + 1);
+  const vals = Object.fromEntries(ws.map(k => [k, weekValues(id, k)]));
+  $("fbTitle").textContent = `あなたの姿勢（${WEEKS[w]}）`;
+  $("fbSub").textContent = `整理番号 ${id}　${new Date().toLocaleDateString()}`;
+  const im = IMGS[id]?.[w] || {};
+  $("fbImgs").innerHTML = [["side1", "横から"], ["front1", "正面から"]].map(([k, n]) =>
+    `<figure><figcaption>${n}</figcaption>${im[k] ? `<img src="${im[k]}" alt="${n}の写真">` : `<p class="sub">この端末で撮影した写真が残っていません（画面を閉じると写真は消えます）。</p>`}</figure>`).join("");
+  const rows = [["頭の前への出かた", "headFwd", "°"], ["上半身の前への傾き", "trunkFwd", "°"], ["上半身の左右の傾き", "trunkLean", "°"],
+    ["肩の傾き", "shoulder", "°"], ["骨盤の傾き", "pelvis", "°"], ["上半身の左右のずれ", "trunkLat", "%"], ["頭の左右のずれ", "headLat", "%"]];
+  const absF = new Set(["shoulder", "pelvis", "trunkLat", "headLat"]);
+  const cell = (f, v, u) => {
+    if (f === "trunkLean") return v == null ? "–" : Math.abs(v) < 0.5 ? "ほぼ0°" : `${v > 0 ? "右" : "左"}へ${Math.abs(v).toFixed(1)}°`;
+    return fmt(v != null && absF.has(f) ? Math.abs(v) : v, u);
+  };
+  $("fbTable").innerHTML = `<tr><th>項目</th>${ws.map(k => `<th>${WK.indexOf(k) + 1}週</th>`).join("")}</tr>` + rows.map(([n, f, u]) =>
+    `<tr><td>${n}</td>${ws.map(k => `<td>${cell(f, vals[k] && vals[k][f], u)}</td>`).join("")}</tr>`).join("");
+  page("pFb"); $("pFb").classList.add("print");
+  fbFrom = w;
+}
+let fbFrom = null;
+
+// 結果シートをA4縦の画像にして、プリンタのアプリへ渡す（端末には保存しない：共有画面から直接プリンタのアプリを選ぶ）
+async function fbSheetBlob() {
+  const W = 1240, H = 1754, M = 80, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.fillStyle = "#000"; g.textBaseline = "top";
+  const FONT = "'Hiragino Sans','Noto Sans JP','Yu Gothic',sans-serif";
+  g.font = `700 60px ${FONT}`; g.fillText($("fbTitle").textContent, M, 70);
+  g.font = `32px ${FONT}`; g.fillText($("fbSub").textContent, M, 150);
+  const imgs = [...$("fbImgs").querySelectorAll("img")];
+  let y = 220;
+  const bw = (W - 2 * M - 40) / 2, bh = 640;
+  for (let i = 0; i < imgs.length; i++) {
+    const im = imgs[i]; await (im.decode ? im.decode().catch(() => {}) : 0);
+    const r = Math.min(bw / im.naturalWidth, bh / im.naturalHeight), w = im.naturalWidth * r, h = im.naturalHeight * r;
+    g.drawImage(im, M + i * (bw + 40) + (bw - w) / 2, y, w, h);
+  }
+  y += (imgs.length ? bh : 0) + 40;
+  g.font = `700 44px ${FONT}`; g.fillText("姿勢の数値", M, y); y += 80;
+  const rows = [...$("fbTable").querySelectorAll("tr")].map(tr => [...tr.children].map(c => c.textContent));
+  const n = rows[0] ? rows[0].length - 1 : 0, c0 = n > 5 ? 380 : 440, cw = n ? Math.min(150, (W - 2 * M - c0) / n) : 0;
+  rows.forEach((r, ri) => {
+    g.font = `${ri ? 400 : 700} ${n > 5 ? 22 : 30}px ${FONT}`;
+    r.forEach((t, ci) => { g.textAlign = ci ? "right" : "left"; g.fillText(t, ci ? M + c0 + cw * ci : M, y); });
+    g.textAlign = "left"; g.fillStyle = "#bbb"; g.fillRect(M, y + 48, W - 2 * M, 2); g.fillStyle = "#000"; y += 66;
+  });
+  g.font = `26px ${FONT}`; g.fillStyle = "#444";
+  g.fillText("数値は写真から推定した目安です。撮影のたびに少しの誤差があります。", M, H - 130);
+  g.fillText("医療機器ではなく、病気の診断を目的としたものではありません。", M, H - 90);
+  return new Promise(res => cv.toBlob(res, "image/png"));
+}
+$("fbShare").onclick = async () => {
+  try {
+    const blob = await fbSheetBlob(), file = new File([blob], "shisei.png", {type: "image/png"});
+    if (navigator.canShare && navigator.canShare({files: [file]})) await navigator.share({files: [file]});
+    else showMsg("この端末では共有画面が開けません。「印刷する」を使ってください", 3000);
+  } catch (e) { if (e.name !== "AbortError") showMsg("画像にできませんでした：" + e.message, 3000); }
+};
+$("fbBack").onclick = () => { page("pSess"); renderSess(); };
+$("fbPrint").onclick = () => print();
+
+/* ---------- CSV ---------- */
+function download(name, text) {
+  const blob = new Blob(["﻿" + text], {type: "text/csv"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+const csvCell = v => v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+const stamp = () => { const t = new Date(); return `${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, "0")}${String(t.getDate()).padStart(2, "0")}_${String(t.getHours()).padStart(2, "0")}${String(t.getMinutes()).padStart(2, "0")}`; };
+function eachShot(fn) {
+  for (const id of Object.keys(DB.people).sort()) for (const w of Object.keys(WEEKS)) {
+    const s = DB.people[id].sessions?.[w]; if (!s) continue;
+    for (const [pl, t] of PLAN[w]) { const x = s.shots[taskKey(pl, t)]; if (x) fn(id, w, s, x); }
+  }
+}
+$("csvA").onclick = () => {
+  const head = ["id", "week", "plane", "trial", "datetime", "q_method", "q_time", "q_sec", "self_posture_q1", "self_lean_q2", "self_aware_q3","head_fwd_deg", "trunk_fwd_deg", "trunk_lean_deg_rightplus", "shoulder_tilt_deg", "pelvis_tilt_deg", "trunk_lat_pct", "head_lat_pct",
+    "guide_aligned", "attempts", "elapsed_sec", "session_min", "phone_roll_deg", "phone_pitch_deg", "body_orient_deg", "body_height_pct", "camera_side", "nrs", "words", "frt_cm", "tug_sec", "wall_occiput_cm", "app_version"];
+  const rows = [head.join(",")];
+  eachShot((id, w, s, x) => rows.push([id, w, x.plane, x.trial, x.time, s.qMethod, s.qTime, s.qSec, s.selfPosture, s.selfLean, s.selfAware, x.m.headFwd, x.m.trunkFwd, x.m.trunkLean, x.m.shoulder, x.m.pelvis, x.m.trunkLat, x.m.headLat,
+    x.aligned ? 1 : 0, x.attempts, x.elapsedSec, s.start && s.end ? ((s.end - s.start) / 60000).toFixed(2) : "", x.roll, x.pitch, x.orient, x.bodyPct, x.side, s.nrs, s.words, s.phys?.frt, s.phys?.tug, s.phys?.wall, VERSION].map(csvCell).join(",")));
+  if (rows.length === 1) { showMsg("まだデータがありません", 1500); return; }
+  download(`posture_angles_${stamp()}.csv`, rows.join("\n"));
+};
+$("csvL").onclick = () => {
+  const head = ["id", "week", "plane", "trial", "landmark", "x", "y", "z", "visibility"];
+  const rows = [head.join(",")];
+  eachShot((id, w, s, x) => (x.lm || []).forEach((q, i) => rows.push([id, w, x.plane, x.trial, i, ...q].map(csvCell).join(","))));
+  if (rows.length === 1) { showMsg("まだデータがありません", 1500); return; }
+  download(`posture_landmarks_${stamp()}.csv`, rows.join("\n"));
+};
+
+/* ---------- 問1の図：矢状面の4型（右向き。頭・背中・膝の3要素で変える） ---------- */
+const SAG = [{n: "A", h: 12, t: 3, k: 0}, {n: "B", h: 30, t: 12, k: 0}, {n: "C", h: 30, t: 15, k: 15}, {n: "D", h: 20, t: -8, k: 0, sway: true}];
+function sagFigure(i) {
+  const {h, t, k, sway} = SAG[i], r = x => x * Math.PI / 180, S = 0.9, ax = 30, fl = 215;
+  const kn = sway ? [0, 45] : [45 * Math.sin(r(k / 2)), 45 * Math.cos(r(k / 2))];
+  const hip = sway ? [6, 89] : [0, kn[1] + 45 * Math.cos(r(k / 2))];
+  const sho = [hip[0] + 60 * Math.sin(r(t)), hip[1] + 60 * Math.cos(r(t))];
+  const ear = [sho[0] + 20 * Math.sin(r(h)), sho[1] + 20 * Math.cos(r(h))];
+  const P = p => [ax + p[0] * S, fl - p[1] * S], f = v => v.toFixed(1), q = p => f(P(p)[0]) + " " + f(P(p)[1]);
+  const path = `M${q([0, 0])} L${q(kn)} L${q(hip)} ` + (sway ? `Q${q([hip[0] + 9, hip[1] + 24])} ${q(sho)}` : `L${q(sho)}`) + ` L${q(ear)}`;
+  const hc = P([ear[0] + 3, ear[1] + 7]);
+  return `<svg viewBox="0 0 100 235" role="img" aria-label="姿勢の図${SAG[i].n}">
+    <line x1="${ax}" y1="30" x2="${ax}" y2="219" stroke="#d4537e" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <path d="${path}" fill="none" stroke="#222" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="${ax - 5}" y1="${fl}" x2="${ax + 20}" y2="${fl}" stroke="#222" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="${f(hc[0])}" cy="${f(hc[1])}" r="9" fill="#fff" stroke="#222" stroke-width="3"/>
+    <polygon points="${f(hc[0] + 9)},${f(hc[1] - 4.5)} ${f(hc[0] + 9)},${f(hc[1] + 4.5)} ${f(hc[0] + 17)},${f(hc[1])}" fill="#222"/></svg>`;
+}
+
+/* ---------- 問2の図：前額面の3つ（鏡に映った姿。図の右＝本人の右。右へ3°） ---------- */
+function leanFigure(kind) { // 0=傾きなし、1=体全体が傾く、2=下肢はまっすぐで体幹から曲がる
+  const b = 3 * Math.PI / 180, ax = 50, fl = 215, H = 145, hipH = 88, TR = 57;
+  let hm, sm, hd, nk;
+  if (kind === 2) {
+    hm = [0, hipH]; sm = [TR * Math.sin(b), hipH + TR * Math.cos(b)];
+    hd = [sm[0] + 26 * Math.sin(b), sm[1] + 26 * Math.cos(b)]; nk = [hd[0] - 9 * Math.sin(b), hd[1] - 9 * Math.cos(b)];
+  } else {
+    const tn = kind === 1 ? Math.tan(b) : 0;
+    hm = [hipH * tn, hipH]; sm = [H * tn, H]; hd = [sm[0], sm[1] + 26]; nk = [hd[0], hd[1] - 9];
+  }
+  const P = p => [ax + p[0], fl - p[1]], f = v => v.toFixed(1);
+  const L = (a, c) => { const A = P(a), C = P(c); return `<line x1="${f(A[0])}" y1="${f(A[1])}" x2="${f(C[0])}" y2="${f(C[1])}"/>`; };
+  const sl = [sm[0] - 18, sm[1]], sr = [sm[0] + 18, sm[1]], hl = [hm[0] - 8, hm[1]], hr = [hm[0] + 8, hm[1]];
+  const hc = P(hd);
+  return `<svg viewBox="0 0 100 235" role="img" aria-label="前額面の図">
+    <g stroke="#222" stroke-width="6" stroke-linecap="round">${L([-9, 0], hl)}${L([9, 0], hr)}${L(hl, hr)}${L(hm, sm)}${L(sl, sr)}${L(sl, [sl[0] - 3, 80])}${L(sr, [sr[0] + 3, 80])}${L(sm, nk)}</g>
+    <circle cx="${f(hc[0])}" cy="${f(hc[1])}" r="10" fill="#fff" stroke="#222" stroke-width="3"/>
+    <line x1="${ax}" y1="22" x2="${ax}" y2="225" stroke="#e5194d" stroke-width="2.2"/><circle cx="${ax}" cy="22" r="3.5" fill="#e5194d"/><circle cx="${ax}" cy="225" r="3.5" fill="#e5194d"/>
+    <polygon points="${f(hc[0] - 3.5)},${f(hc[1] - 2)} ${f(hc[0] + 3.5)},${f(hc[1] - 2)} ${f(hc[0])},${f(hc[1] + 4.5)}" fill="#222"/></svg>`;
+}
+
+renderHome(); renderGas(); flushGas();
+</script>
+</body>
+</html>
