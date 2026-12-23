@@ -208,7 +208,7 @@ window.addEventListener("error", e => showMsg("エラー：" + e.message, 4000))
 const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const LIB = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const WASM = LIB + "/wasm";
-const VERSION = "2026-12-24a";
+const VERSION = "2026-12-24b";
 // 目標位置（画像の高さに対する割合）と許容範囲
 const TOP = 0.06, BOTTOM = 0.94, TOL = 0.05, CTOL = 0.06; // 位置の許容（角度は比率なので、写る大きさや位置がずれても結果は変わらない）
 const LV_ROLL = 4.0, LV_PITCH = 12.0, YAW_OK = 10, SIDE_OK = 25; // 左右の傾き(roll)は画像を回して補正、前後の傾き(pitch)は±12°まで角度への影響が小さい
@@ -518,10 +518,34 @@ async function startTask(plane, trial) {
     try { if (typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission().catch(() => {}); } catch (e) {}
     addEventListener("deviceorientation", onOri); oriOn = true;
   }
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment", width: {ideal: 1280}, height: {ideal: 1280}}, audio: false});
-    $("video").srcObject = stream; await $("video").play();
-  } catch (e) { showMsg("カメラを起動できませんでした（" + e.name + "）。https のページで開いているか確認してください。", 4000); return; }
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  const tries = [
+    {facingMode: {ideal: "environment"}, width: {ideal: 1280}, height: {ideal: 1280}},
+    {facingMode: {ideal: "environment"}},
+    true
+  ];
+  let err = null;
+  for (const v of tries) {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({video: v, audio: false});
+      $("video").srcObject = stream; await $("video").play();
+      err = null; break;
+    } catch (e) {
+      err = e;
+      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+      if (e.name === "NotAllowedError" || e.name === "SecurityError") break; // 許可の問題は条件を変えても直らない
+      await new Promise(r => setTimeout(r, 400));
+    }
+  }
+  if (err) {
+    const n = err.name;
+    const why = !navigator.mediaDevices ? "このページではカメラを使えません。https のページ（GitHub Pages）をブラウザで直接開いてください。"
+      : n === "NotAllowedError" ? "カメラの許可がありません。ブラウザのサイトの設定でカメラを「許可」にして、再読み込みしてください。（Claude等のアプリ内では動きません）"
+      : n === "NotReadableError" ? "他のアプリやタブがカメラを使っています。カメラテストなどの他のタブを閉じ、ブラウザを開き直してください。"
+      : n === "NotFoundError" ? "カメラが見つかりません。"
+      : "カメラを起動できませんでした。";
+    showMsg(why + "（" + n + "）", 6000); return;
+  }
   st = null; okSince = 0; lastShot = performance.now();
   $("cam").classList.add("on"); running = true;
   loadModel(); requestAnimationFrame(loop);
