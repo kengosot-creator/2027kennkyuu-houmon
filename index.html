@@ -208,7 +208,7 @@ window.addEventListener("error", e => showMsg("エラー：" + e.message, 4000))
 const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const LIB = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const WASM = LIB + "/wasm";
-const VERSION = "2026-12-24b";
+const VERSION = "2026-12-24c";
 // 目標位置（画像の高さに対する割合）と許容範囲
 const TOP = 0.06, BOTTOM = 0.94, TOL = 0.05, CTOL = 0.06; // 位置の許容（角度は比率なので、写る大きさや位置がずれても結果は変わらない）
 const LV_ROLL = 4.0, LV_PITCH = 12.0, YAW_OK = 10, SIDE_OK = 25; // 左右の傾き(roll)は画像を回して補正、前後の傾き(pitch)は±12°まで角度への影響が小さい
@@ -478,7 +478,7 @@ $("qQuit").onclick = () => { if (confirm("アンケートを中止しますか�
 
 /* ---------- カメラと姿勢推定 ---------- */
 let pose = null, stream = null, auto = true, running = false;
-let okSince = 0, lastShot = 0, lastT = -1, lastHud = 0, sensorSeen = false, oriOn = false;
+let nextDetect = 0, okSince = 0, lastShot = 0, lastT = -1, lastHud = 0, sensorSeen = false, oriOn = false;
 const tilt = {roll: 0, pitch: 0, has: false};
 let st = null, task = null;
 
@@ -501,7 +501,7 @@ async function loadModel() {
     if (!lib || !lib.PoseLandmarker) throw new Error("lib");
     const {PoseLandmarker, FilesetResolver} = lib;
     const fs = await FilesetResolver.forVisionTasks(WASM);
-    const opt = d => ({baseOptions: {modelAssetPath: MODEL, delegate: d}, runningMode: "VIDEO", numPoses: 1, outputSegmentationMasks: true});
+    const opt = d => ({baseOptions: {modelAssetPath: MODEL, delegate: d}, runningMode: "VIDEO", numPoses: 1, outputSegmentationMasks: false});
     try { pose = await PoseLandmarker.createFromOptions(fs, opt("GPU")); }
     catch (e) { pose = await PoseLandmarker.createFromOptions(fs, opt("CPU")); }
     hideMsg();
@@ -520,7 +520,7 @@ async function startTask(plane, trial) {
   }
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   const tries = [
-    {facingMode: {ideal: "environment"}, width: {ideal: 1280}, height: {ideal: 1280}},
+    {facingMode: {ideal: "environment"}, width: {ideal: 720}, height: {ideal: 960}},
     {facingMode: {ideal: "environment"}},
     true
   ];
@@ -769,9 +769,13 @@ function loop() {
   const s = Math.min(W / vw, H / vh), dw = vw * s, dh = vh * s, ox = (W - dw) / 2, oy = (H - dh) / 2;
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
   ctx.drawImage(video, ox, oy, dw, dh);
-  if (pose && video.currentTime !== lastT) {
+  // 処理が重い端末でも固まらないよう、検出は間隔をあけ、重いほど間隔を広げる
+  if (pose && video.currentTime !== lastT && performance.now() >= nextDetect) {
     lastT = video.currentTime;
-    try { analyze(pose.detectForVideo(video, performance.now()), vw, vh); } catch (e) {}
+    const t0 = performance.now();
+    try { analyze(pose.detectForVideo(video, t0), vw, vh); } catch (e) {}
+    const dur = performance.now() - t0;
+    nextDetect = performance.now() + Math.max(80, dur * 1.5);
   }
   const c = checks(), now = performance.now();
   if (c.all) { if (!okSince) okSince = now; } else okSince = 0;
