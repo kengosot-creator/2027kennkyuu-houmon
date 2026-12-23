@@ -208,10 +208,11 @@ window.addEventListener("error", e => showMsg("エラー：" + e.message, 4000))
 const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const LIB = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const WASM = LIB + "/wasm";
-const VERSION = "2026-12-23e";
+const VERSION = "2026-12-24a";
 // 目標位置（画像の高さに対する割合）と許容範囲
-const TOP = 0.06, BOTTOM = 0.94, TOL = 0.025, CTOL = 0.03;
-const LV_ROLL = 1.0, LV_PITCH = 2.0, YAW_OK = 6, SIDE_OK = 20;
+const TOP = 0.06, BOTTOM = 0.94, TOL = 0.05, CTOL = 0.06; // 位置の許容（角度は比率なので、写る大きさや位置がずれても結果は変わらない）
+const LV_ROLL = 4.0, LV_PITCH = 12.0, YAW_OK = 10, SIDE_OK = 25; // 左右の傾き(roll)は画像を回して補正、前後の傾き(pitch)は±12°まで角度への影響が小さい
+const HOLD_MS = 600, SHOT_GAP_MS = 2000;
 const QWEEKS = ["w1", "w8"]; // アンケートは最初（1週目）と最後（8週目）だけ
 const WK = ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8"];
 const WEEKS = Object.fromEntries(WK.map((k, i) => [k, `${i + 1}週目`]));
@@ -339,7 +340,7 @@ function renderSess() {
     <div class="card">
       <h3 style="margin-top:0">② 撮影</h3>
       ${answered ? "" : `<p class="warnbox">アンケートに答えてもらってから撮影します。</p>`}
-      <p class="sub">「普段どおり楽に立ってください」と声をかけ、良い姿勢をとるような指示はしません。側面は<b>${DB.side === "right" ? "右側面" : "左側面"}</b>をカメラに向けます。</p>
+      <p class="sub">「普段どおり楽に立ってください」と声をかけ、良い姿勢をとるような指示はしません。スマホは<b>胸の高さで構えて構いません</b>（左右の傾きは自動で補正します。前後は少し傾いても大丈夫です）。側面は<b>${DB.side === "right" ? "右側面" : "左側面"}</b>をカメラに向けます。</p>
       ${tasks}
     </div>
     <div class="card">
@@ -535,6 +536,13 @@ $("camBack").onclick = () => { stopCam(); renderSess(); };
 $("shot").onclick = () => capture();
 $("bAuto").onclick = () => { auto = !auto; $("bAuto").classList.toggle("on", auto); };
 
+// 左右の傾き（roll）の補正：画像を、重力の向きが真下になるように回してから測る。
+// 回転は画像の中心まわり。スマホが右(時計回り)に傾く(roll>0)と画像の世界は反時計回りに写るので、時計回りに戻す。
+const rollRad = () => (tilt.has ? tilt.roll : 0) * Math.PI / 180;
+function rotPt(p, cx, cy, th) {
+  const dx = p.x - cx, dy = p.y - cy, c = Math.cos(th), s = Math.sin(th);
+  return {x: cx + dx * c - dy * s, y: cy + dx * s + dy * c};
+}
 // 姿勢の数値の計算（座標はピクセル）
 // 側面：前方向（鼻のある側）をプラスとする
 //   頭の前方位角＝肩→耳の線と鉛直線のなす角（耳が肩より前でプラス）
@@ -577,7 +585,9 @@ function analyze(r, vw, vh) {
   }
   if (m) { try { m.close(); } catch (e) {} }
   if (!lm) { st = null; return; }
-  const P = i => ({x: lm[i].x * vw, y: lm[i].y * vh});
+  const Praw = i => ({x: lm[i].x * vw, y: lm[i].y * vh});
+  const th = rollRad();
+  const P = i => rotPt(Praw(i), vw / 2, vh / 2, th);   // 傾きを補正した座標
   const shY = (lm[11].y + lm[12].y) / 2;
   if (headTop == null) { const eyeY = Math.min(lm[2].y, lm[5].y); headTop = eyeY - 0.55 * (shY - eyeY); }
   const feetY = Math.max(...[27, 28, 29, 30, 31, 32].map(i => lm[i].y));
@@ -597,6 +607,7 @@ function analyze(r, vw, vh) {
   const plane = task ? task.plane : "front";
   const nearUse = plane === "side" ? DB.side : near;
   const sm = sideMetrics(P, nearUse), fm = frontMetrics(P, bodyH);
+  const smR = sideMetrics(Praw, nearUse), fmR = frontMetrics(Praw, bodyH); // 補正前（確認用に記録）
   const baseX = plane === "side"
     ? (sm.pts.hip.x / vw + sm.pts.ank.x / vw) / 2
     : ((fm.pts.hpM.x / vw) + (lm[27].x + lm[28].x) / 2) / 2;
@@ -608,6 +619,7 @@ function analyze(r, vw, vh) {
     headFwd: ema(p.headFwd, sm.headFwd, k), trunkFwd: ema(p.trunkFwd, sm.trunkFwd, k),
     trunkLean: ema(p.trunkLean, fm.trunkLean, k), shoulder: ema(p.shoulder, fm.shoulder, k), pelvis: ema(p.pelvis, fm.pelvis, k),
     trunkLat: ema(p.trunkLat, fm.trunkLat, k), headLat: ema(p.headLat, fm.headLat, k),
+    raw: {headFwd: smR.headFwd, trunkFwd: smR.trunkFwd, trunkLean: fmR.trunkLean, shoulder: fmR.shoulder, pelvis: fmR.pelvis},
     sp: sm.pts, fp: fm.pts, noseX: lm[0].x, lm: lm.map(q => [r4(q.x), r4(q.y), r4(q.z), r4(q.visibility ?? null)])
   };
 }
@@ -695,7 +707,7 @@ function draw(g, c) {
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
   ctx.beginPath(); ctx.arc(cx, cy, R * 0.2, 0, 7); ctx.stroke();
   if (tilt.has) {
-    const bx = cx + clamp(tilt.roll / 8) * R, by = cy + clamp(tilt.pitch / 8) * R;
+    const bx = cx + clamp(tilt.roll / 8) * R, by = cy + clamp(tilt.pitch / 16) * R;
     ctx.fillStyle = c.level ? OK : "#ff7a66"; ctx.beginPath(); ctx.arc(bx, by, R * 0.16, 0, 7); ctx.fill();
   } else label(sensorSeen ? "" : "傾きセンサーなし", cx - 50 * dpr, cy + 5 * dpr, "#ccc", dpr);
   // 体の向きゲージ（正面：0°で正対、側面：0°で真横）
@@ -707,7 +719,7 @@ function draw(g, c) {
   if (val != null) { ctx.fillStyle = c.orient ? OK : "#ff7a66"; ctx.beginPath(); ctx.arc(cx + clamp(val / lim) * R, gy, 7 * dpr, 0, 7); ctx.fill(); }
   label(task.plane === "side" ? "真横" : "体の向き", cx - 26 * dpr, gy + 26 * dpr, "#fff", dpr);
   if (c.all && okSince) {
-    const f = clamp((performance.now() - okSince) / 1200, 0, 1);
+    const f = clamp((performance.now() - okSince) / HOLD_MS, 0, 1);
     ctx.strokeStyle = OK; ctx.lineWidth = 5 * dpr;
     ctx.beginPath(); ctx.arc(cx, cy, R + 8 * dpr, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.stroke();
   }
@@ -741,7 +753,7 @@ function loop() {
   if (c.all) { if (!okSince) okSince = now; } else okSince = 0;
   draw({ox, oy, dw, dh, dpr}, c);
   if (now - lastHud > 150) { lastHud = now; updateHud(c); }
-  if (auto && c.all && okSince && now - okSince > 1200 && now - lastShot > 2500) capture(c);
+  if (auto && c.all && okSince && now - okSince > HOLD_MS && now - lastShot > SHOT_GAP_MS) capture(c);
 }
 
 // 結果画像のマーキング：緑の骨格＋オレンジの関節点＋赤の基準線＋肩(青)・骨盤(紫)の傾き線と水平基準(灰)
@@ -800,8 +812,13 @@ function capture(c) {
   const video = $("video"), vw = video.videoWidth, vh = video.videoHeight;
   // 結果シート用の画像（メモリ上だけ。保存しない）
   const oc = document.createElement("canvas"); oc.width = vw; oc.height = vh;
-  const o = oc.getContext("2d"); o.drawImage(video, 0, 0, vw, vh);
-  markPhoto(o, vw, vh, task.plane, st.lm);
+  const o = oc.getContext("2d");
+  const th = rollRad();
+  o.fillStyle = "#000"; o.fillRect(0, 0, vw, vh);
+  o.save(); o.translate(vw / 2, vh / 2); o.rotate(th); o.translate(-vw / 2, -vh / 2);
+  o.drawImage(video, 0, 0, vw, vh); o.restore();                       // 重力が真下になるよう画像を回す
+  const lmC = st.lm.map(q => { const p = rotPt({x: q[0] * vw, y: q[1] * vh}, vw / 2, vh / 2, th); return [p.x / vw, p.y / vh, q[2], q[3]]; });
+  markPhoto(o, vw, vh, task.plane, lmC);
   const k = taskKey(task.plane, task.trial);
   ((IMGS[task.id] = IMGS[task.id] || {})[task.week] = IMGS[task.id][task.week] || {})[k] = oc.toDataURL("image/jpeg", 0.85);
 
@@ -809,6 +826,7 @@ function capture(c) {
   s.shots[k] = {
     plane: task.plane, trial: task.trial, time: new Date().toISOString(),
     elapsedSec: Math.round((Date.now() - task.t0) / 100) / 10, attempts: s.attempts[k] || 1,
+    rollApplied: tilt.has ? r4(deg(rollRad())) : null, raw: {headFwd: r4(st.raw.headFwd), trunkFwd: r4(st.raw.trunkFwd), trunkLean: r4(st.raw.trunkLean), shoulder: r4(st.raw.shoulder), pelvis: r4(st.raw.pelvis)},
     aligned: !!c.all, roll: tilt.has ? r4(tilt.roll) : null, pitch: tilt.has ? r4(tilt.pitch) : null,
     orient: task.plane === "side" ? r4(st.side) : r4(st.yaw), bodyPct: r4((st.feetY - st.top) * 100),
     side: task.plane === "side" ? DB.side : null,
@@ -910,10 +928,10 @@ function eachShot(fn) {
 }
 $("csvA").onclick = () => {
   const head = ["id", "week", "plane", "trial", "datetime", "q_method", "q_time", "q_sec", "self_posture_q1", "self_lean_q2", "self_aware_q3","head_fwd_deg", "trunk_fwd_deg", "trunk_lean_deg_rightplus", "shoulder_tilt_deg", "pelvis_tilt_deg", "trunk_lat_pct", "head_lat_pct",
-    "guide_aligned", "attempts", "elapsed_sec", "session_min", "phone_roll_deg", "phone_pitch_deg", "body_orient_deg", "body_height_pct", "camera_side", "nrs", "words", "frt_cm", "tug_sec", "wall_occiput_cm", "app_version"];
+    "guide_aligned", "attempts", "elapsed_sec", "session_min", "phone_roll_deg", "phone_pitch_deg", "body_orient_deg", "body_height_pct", "camera_side", "raw_head_fwd_deg", "raw_trunk_fwd_deg", "raw_trunk_lean_deg", "raw_shoulder_deg", "raw_pelvis_deg", "nrs", "words", "frt_cm", "tug_sec", "wall_occiput_cm", "app_version"];
   const rows = [head.join(",")];
   eachShot((id, w, s, x) => rows.push([id, w, x.plane, x.trial, x.time, s.qMethod, s.qTime, s.qSec, s.selfPosture, s.selfLean, s.selfAware, x.m.headFwd, x.m.trunkFwd, x.m.trunkLean, x.m.shoulder, x.m.pelvis, x.m.trunkLat, x.m.headLat,
-    x.aligned ? 1 : 0, x.attempts, x.elapsedSec, s.start && s.end ? ((s.end - s.start) / 60000).toFixed(2) : "", x.roll, x.pitch, x.orient, x.bodyPct, x.side, s.nrs, s.words, s.phys?.frt, s.phys?.tug, s.phys?.wall, VERSION].map(csvCell).join(",")));
+    x.aligned ? 1 : 0, x.attempts, x.elapsedSec, s.start && s.end ? ((s.end - s.start) / 60000).toFixed(2) : "", x.roll, x.pitch, x.orient, x.bodyPct, x.side, x.raw?.headFwd, x.raw?.trunkFwd, x.raw?.trunkLean, x.raw?.shoulder, x.raw?.pelvis, s.nrs, s.words, s.phys?.frt, s.phys?.tug, s.phys?.wall, VERSION].map(csvCell).join(",")));
   if (rows.length === 1) { showMsg("まだデータがありません", 1500); return; }
   download(`posture_angles_${stamp()}.csv`, rows.join("\n"));
 };
